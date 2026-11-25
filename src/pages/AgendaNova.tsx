@@ -677,10 +677,9 @@ export default function AgendaNova() {
       .eq("paciente_id", pacienteId)
       .order("created_at", { ascending: false });
 
-    // 🔥 Filtra apenas os que realmente têm saldo
+        // 🔥 Filtra apenas os que realmente têm saldo
     const pacotesValidos = (data || []).filter(pac => {
-      const restantesReais = pac.sessoes_totais - pac.sessoes_realizadas;
-      return restantesReais > 0;
+      return pac.sessoes_restantes > 0;
     });
 
     setItensPaciente(pacotesValidos);
@@ -936,14 +935,13 @@ export default function AgendaNova() {
 async function pacoteTemSaldo(pacoteId: string): Promise<boolean> {
   const { data, error } = await supabase
     .from("paciente_pacotes")
-    .select("sessoes_totais, sessoes_realizadas")
+    .select("sessoes_restantes") // 🔥 Puxa a coluna real
     .eq("id", pacoteId)
     .maybeSingle();
 
   if (error || !data) return false;
-  return (data.sessoes_totais - data.sessoes_realizadas) > 0;
+  return data.sessoes_restantes > 0; // 🔥 Verifica se é maior que zero
 }
-
   // ============ CHECK-IN RÁPIDO ============
   async function handleCheckinRapido() {
     if (!selectedAtend) return;
@@ -968,8 +966,13 @@ const temSaldo = await pacoteTemSaldo(selectedAtend.paciente_pacote_id);
       toast.success("Check-in realizado! Sessão consumida e repasse gerado.");
       setSheetOpen(false);
       await carregar();
-    } catch (err: any) {
+     } catch (err: any) {
       toast.error(err.message);
+      // 🔥 NOVO: Se o banco der erro, a gente recarrega os pacotes do paciente
+      // Isso vai forçar a tela a recalcular e esconder o botão verde
+      if (selectedAtend.paciente_id) {
+        await carregarItensPaciente(selectedAtend.paciente_id);
+      }
     } finally {
       setBusy(false);
     }
@@ -998,13 +1001,17 @@ const temSaldo = await pacoteTemSaldo(selectedAtend.paciente_pacote_id);
       toast.success("Status atualizado!");
       setSheetOpen(false);
       await carregar();
-    } catch (err: any) {
+     } catch (err: any) {
       toast.error(err.message);
+      // 🔥 NOVO: Se o banco der erro, a gente recarrega os pacotes do paciente
+      // Isso vai forçar a tela a recalcular e esconder o botão verde
+      if (selectedAtend.paciente_id) {
+        await carregarItensPaciente(selectedAtend.paciente_id);
+      }
     } finally {
       setBusy(false);
     }
   }
-
   // ============ APAGAR ============
     async function handleApagarAtendimento() {
     if (!selectedAtend || !isAdmin) return;
@@ -1404,8 +1411,7 @@ const temSaldo = await pacoteTemSaldo(selectedAtend.paciente_pacote_id);
 
     // 🔥 Filtra apenas os que realmente têm saldo
     const pacotesValidos = (pacotes || []).filter(pac => {
-      const restantesReais = pac.sessoes_totais - pac.sessoes_realizadas;
-      return restantesReais > 0;
+      return pac.sessoes_restantes > 0; // <--- AQUI É A MUDANÇA
     });
 
     if (pacotesValidos.length > 0) {
