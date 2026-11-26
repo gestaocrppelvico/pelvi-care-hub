@@ -1022,8 +1022,14 @@ const temSaldo = await pacoteTemSaldo(selectedAtend.paciente_pacote_id);
     if (!selectedAtend || !isAdmin) return;
     const nome = selectedAtend.paciente?.nome || selectedAtend.nome_paciente_livre || "Sem nome";
     
+        const isRealizado = selectedAtend.status === "realizado";
+    const avisoRepasse = isRealizado 
+      ? `\n⚠️ ATENÇÃO: Como esta sessão já foi REALIZADA, o repasse da profissional será CANCELADO do relatório financeiro.` 
+      : "";
+
     const apagarFuturos = confirm(
       `Apagar o atendimento de ${nome}?\n\n` +
+      `${avisoRepasse}\n\n` +
       `Clique em OK para apagar APENAS ESTE evento.\n` +
       `Clique em Cancelar se quiser apagar TODOS os eventos futuros deste paciente.`
     );
