@@ -653,7 +653,7 @@ export default function PacienteFinanceiro() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      </div>
+</div>
+   </div>
   );
 }
