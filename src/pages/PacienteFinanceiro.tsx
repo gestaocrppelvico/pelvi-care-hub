@@ -322,11 +322,7 @@ export default function PacienteFinanceiro() {
             <p className="text-sm text-muted-foreground">{paciente?.nome || "—"}</p>
           </div>
         </div>
-        <Button variant="default" size="sm" onClick={() => setModalLancamentoAberto(true)} className="bg-blue-600 hover:bg-blue-700">
-          <CalendarCheck className="w-4 h-4 mr-2" /> Lançar Sessão
-        </Button>
-      </div>
-
+        
       <Tabs defaultValue="saldos">
         <TabsList className="w-full grid grid-cols-2">
           <TabsTrigger value="saldos">Saldos e Sessões</TabsTrigger>
@@ -658,61 +654,6 @@ export default function PacienteFinanceiro() {
         </DialogContent>
       </Dialog>
 
-      {/* MODAL DE LANÇAMENTO AVULSO */}
-      <Dialog open={modalLancamentoAberto} onOpenChange={setModalLancamentoAberto}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Lançar Sessão (Manual/Retroativo)</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <p className="text-xs text-muted-foreground bg-blue-50 p-2 rounded border border-blue-100">
-              Este lançamento irá registrar uma sessão como <strong>REALIZADA</strong>, descontar automaticamente do saldo e gerar o repasse para a profissional (inclusive para Planos de Saúde).
-            </p>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Data</Label>
-                <Input type="date" value={lancamentoData} onChange={(e) => setLancamentoData(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Hora (Aprox.)</Label>
-                <Input type="time" value={lancamentoHora} onChange={(e) => setLancamentoHora(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Profissional</Label>
-              <Select value={lancamentoProfissionalId} onValueChange={setLancamentoProfissionalId}>
-                <SelectTrigger><SelectValue placeholder="Quem atendeu?" /></SelectTrigger>
-                <SelectContent>
-                  {profissionais.map(p => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Pacote / Guia a Descontar</Label>
-              <Select value={lancamentoPacoteId} onValueChange={setLancamentoPacoteId}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="avulso">— Sessão Avulsa (Sem vínculo) —</SelectItem>
-                  {pacientePacotes.filter(p => p.sessoes_restantes > 0).map(p => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.autorizacao ? `[PLANO] ${p.autorizacao.plano}` : `[PARTICULAR] ${p.pacote?.nome}`}
-                      {` (${p.sessoes_restantes} rest.)`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setModalLancamentoAberto(false)}>Cancelar</Button>
-            <Button onClick={realizarLancamentoRetroativo}>Gravar Sessão</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      </div>
   );
 }
