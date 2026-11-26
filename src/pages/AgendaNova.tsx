@@ -208,24 +208,24 @@ function BlocoEvento({
   const faltou = at.status === "faltou";
   const realizado = at.status === "realizado";
   const compacto = widthPercent < 40;
-
+  const remarcado = at.status === "remarcado";
   return (
     <button
       onClick={onClick}
       className={`absolute rounded-md px-1.5 py-1 text-left cursor-pointer hover:shadow-lg hover:z-20 transition-all overflow-hidden ${
         cancelado ? "opacity-50 line-through" : ""
-      } ${faltou ? "opacity-60" : ""} ${realizado ? "opacity-80" : ""}`}
+      } ${faltou ? "opacity-60" : ""} ${realizado ? "opacity-80" : ""} ${remarcado ? "opacity-60 border-dashed border-2 border-orange-400" : ""}`}
       style={{
         top: `${top}px`,
         height: `${Math.max(height - 3, 20)}px`,
         left: `calc(${leftPercent}% + 2px)`,
         width: `calc(${widthPercent}% - 4px)`,
-        backgroundColor: realizado ? cor + "35" : cor + "22",
-        borderLeft: `4px solid ${cor}`,
+        backgroundColor: remarcado ? "#fff7ed" : (realizado ? cor + "35" : cor + "22"), // 🔥 Laranja pra remarcado
+        borderLeft: `4px solid ${remarcado ? "#f97316" : cor}`, // 🔥 Borda laranja
       }}
-    >
-            <div className="text-[10px] font-bold text-slate-800 truncate leading-tight">
+    >            <div className="text-[10px] font-bold text-slate-800 truncate leading-tight">
         {realizado && "✅ "}
+      {remarcado && "⚠️ "}
         {format(data, "HH:mm")}
         {!compacto && ` · ${at.paciente?.nome || at.nome_paciente_livre || "—"}`}
       </div>
@@ -376,6 +376,7 @@ export default function AgendaNova() {
   const [selectedAtend, setSelectedAtend] = useState<Atendimento | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [meuProfId, setMeuProfId] = useState<string | null>(null);
+  const [mostrarOcultos, setMostrarOcultos] = useState(false);
     // 🔥 Hook de notificações
   const { notificacoes, naoLidas, marcarComoLida, marcarTodasComoLidas } = useNotificacoes(meuProfId);
   const [agora, setAgora] = useState(new Date());
@@ -548,7 +549,7 @@ export default function AgendaNova() {
         end = endOfMonth(currentDate);
       }
 
-      let query = supabase
+            let query = supabase
         .from("atendimentos")
         .select(`
           id, data_inicio, data_fim, status, tipo, observacoes,
@@ -559,8 +560,12 @@ export default function AgendaNova() {
         `)
         .gte("data_inicio", start.toISOString())
         .lte("data_inicio", end.toISOString())
-        .not("status", "in", '("remarcado","cancelado")') // 🔥 ESCONDE OS REMARCADOS
         .order("data_inicio", { ascending: true });
+
+      // 🔥 SÓ ESCONDE SE O BOTÃO ESTIVER DESLIGADO
+      if (!mostrarOcultos) {
+        query = query.not("status", "in", '("remarcado","cancelado")');
+      }
 
       if (!isAdmin && !isSecretaria && meuProfId) {
         query = query.eq("profissional_id", meuProfId);
@@ -593,7 +598,7 @@ export default function AgendaNova() {
     } finally {
       setLoading(false);
     }
-  }, [view, currentDate, profFiltroUrl, meuProfId, isAdmin, isSecretaria]);
+  }, [view, currentDate, profFiltroUrl, meuProfId, isAdmin, isSecretaria, mostrarOcultos]);
 
   useEffect(() => {
     carregar();
@@ -1726,6 +1731,19 @@ const prontoParaCheckin = !!selectedAtend?.paciente_id && pacoteValido;
             </div>
 
             <div className="flex gap-2 flex-1 sm:flex-none">
+            
+             {/* 🔥 NOVO BOTÃO MOSTRAR OCULTOS */}
+              <Button 
+                variant={mostrarOcultos ? "secondary" : "outline"} 
+                size="sm" 
+                onClick={() => setMostrarOcultos(!mostrarOcultos)} 
+                className={`h-8 text-xs font-bold ${mostrarOcultos ? 'bg-slate-200 text-slate-800 border-slate-300' : 'text-slate-500'}`}
+                title="Mostrar eventos cancelados e remarcados"
+              >
+                <Eye className="w-3.5 h-3.5 mr-1" />
+                {mostrarOcultos ? "Ocultos: Sim" : "Ocultos: Não"}
+              </Button>
+              
               {/* 🔥 SINO DE NOTIFICAÇÕES */}
               {meuProfId && (
                 <Popover>
