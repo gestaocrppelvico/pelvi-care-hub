@@ -322,7 +322,7 @@ export default function PacienteFinanceiro() {
             <p className="text-sm text-muted-foreground">{paciente?.nome || "—"}</p>
           </div>
         </div>
-        
+        </div>
       <Tabs defaultValue="saldos">
         <TabsList className="w-full grid grid-cols-2">
           <TabsTrigger value="saldos">Saldos e Sessões</TabsTrigger>
@@ -654,6 +654,6 @@ export default function PacienteFinanceiro() {
         </DialogContent>
       </Dialog>
 </div>
-   </div>
+  
   );
 }
