@@ -26,7 +26,17 @@ export default function NovaAnamnese() {
   const [idade, setIdade] = useState<number | null>(null);
   const [sexo, setSexo] = useState<string>("");
   const [medicoIndicou, setMedicoIndicou] = useState("");
-  const [evolucaoLivre, setEvolucaoLivre] = useState(""); // antes "observacoes"
+  
+  // NOVOS CAMPOS - Avaliação Pélvica
+  const [forcaOrtiz, setForcaOrtiz] = useState<string>("");
+  const [resistenciaSegundos, setResistenciaSegundos] = useState<number | null>(null);
+  const [percepcaoPerineal, setPercepcaoPerineal] = useState<string>("");
+  const [musculaturaAcessoria, setMusculaturaAcessoria] = useState<string>("");
+  const [musculaturaAcessoriaQual, setMusculaturaAcessoriaQual] = useState("");
+  const [tonus, setTonus] = useState<string>("");
+  const [padraoRespiratorio, setPadraoRespiratorio] = useState<string>("");
+  
+  const [evolucaoLivre, setEvolucaoLivre] = useState("");
 
   // Buscar profissional logado
   useEffect(() => {
@@ -73,7 +83,17 @@ export default function NovaAnamnese() {
         idade: idade,
         sexo: sexo || null,
         medico_indicou: medicoIndicou.trim() || null,
-        evolucao_livre: evolucaoLivre.trim() || null, // observações complementares
+        
+        // Novos campos enviados para o banco
+        forca_ortiz: forcaOrtiz ? parseInt(forcaOrtiz) : null,
+        resistencia_segundos: resistenciaSegundos,
+        percepcao_perineal: percepcaoPerineal || null,
+        musculatura_acessoria: musculaturaAcessoria || null,
+        musculatura_acessoria_qual: musculaturaAcessoria === "Sim" ? musculaturaAcessoriaQual.trim() || null : null,
+        tonus: tonus || null,
+        padrao_respiratorio: padraoRespiratorio || null,
+
+        evolucao_livre: evolucaoLivre.trim() || null,
       };
 
       const { error } = await supabase.from("prontuarios").insert(payload);
@@ -178,7 +198,112 @@ export default function NovaAnamnese() {
           </div>
         </div>
 
-        <div className="space-y-2">
+        {/* --- INÍCIO DOS NOVOS CAMPOS --- */}
+        <div className="pt-4 border-t border-gray-100">
+          <h3 className="text-sm font-semibold text-gray-500 mb-3">Avaliação Pélvica</h3>
+          <div className="grid grid-cols-2 gap-4">
+            
+            <div className="space-y-2">
+              <Label>Força - Escala de Ortiz</Label>
+              <Select value={forcaOrtiz} onValueChange={setForcaOrtiz}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">0</SelectItem>
+                  <SelectItem value="1">1</SelectItem>
+                  <SelectItem value="2">2</SelectItem>
+                  <SelectItem value="3">3</SelectItem>
+                  <SelectItem value="4">4</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="resistencia">Resistência (segundos)</Label>
+              <Input
+                id="resistencia"
+                type="number"
+                min={0}
+                value={resistenciaSegundos ?? ""}
+                onChange={(e) => setResistenciaSegundos(Number(e.target.value) || null)}
+                placeholder="Ex: 15"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Percepção perineal</Label>
+              <Select value={percepcaoPerineal} onValueChange={setPercepcaoPerineal}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Baixa">Baixa</SelectItem>
+                  <SelectItem value="Boa">Boa</SelectItem>
+                  <SelectItem value="Excelente">Excelente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Tônus</Label>
+              <Select value={tonus} onValueChange={setTonus}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Hipotônus">Hipotônus</SelectItem>
+                  <SelectItem value="Normotônus">Normotônus</SelectItem>
+                  <SelectItem value="Hipertônus">Hipertônus</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Padrão respiratório</Label>
+              <Select value={padraoRespiratorio} onValueChange={setPadraoRespiratorio}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Torácico">Torácico</SelectItem>
+                  <SelectItem value="Diafragmático">Diafragmático</SelectItem>
+                  <SelectItem value="Harmônico">Harmônico</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Musculatura acessória</Label>
+              <Select value={musculaturaAcessoria} onValueChange={setMusculaturaAcessoria}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Sim">Sim</SelectItem>
+                  <SelectItem value="Não">Não</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Campo condicional que só aparece se selecionar "Sim" */}
+            {musculaturaAcessoria === "Sim" && (
+              <div className="space-y-2 col-span-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                <Label htmlFor="qual_musculatura">Qual musculatura?</Label>
+                <Input
+                  id="qual_musculatura"
+                  placeholder="Ex: Reto abdominal, Glúteo máximo..."
+                  value={musculaturaAcessoriaQual}
+                  onChange={(e) => setMusculaturaAcessoriaQual(e.target.value)}
+                />
+              </div>
+            )}
+
+          </div>
+        </div>
+        {/* --- FIM DOS NOVOS CAMPOS --- */}
+
+        <div className="space-y-2 pt-4 border-t border-gray-100">
           <Label htmlFor="observacoes">Observações complementares</Label>
           <Textarea
             id="observacoes"
