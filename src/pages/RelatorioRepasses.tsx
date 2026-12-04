@@ -30,6 +30,9 @@ export default function RelatorioRepasses() {
   const [dataInicio, setDataInicio] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [dataFim, setDataFim] = useState(format(endOfMonth(new Date()), "yyyy-MM-dd"));
   const [filtroFisio, setFiltroFisio] = useState("todos");
+  
+  // 🔥 NOVO: State para controlar a visão do profissional
+  const [modoVisaoProfissional, setModoVisaoProfissional] = useState(false);
 
   useEffect(() => {
     supabase.from("profissionais").select("id, nome").then(({ data }) => {
@@ -45,7 +48,6 @@ export default function RelatorioRepasses() {
 
     setLoading(true);
     
-    // 🔥 FILTRO CORRETO: Sem toISOString para não quebrar o fuso.
     const inicioFormatado = dataInicio;
     const fimFormatado = `${dataFim}T23:59:59.999`;
 
@@ -101,6 +103,8 @@ export default function RelatorioRepasses() {
 
   function formatBRL(v: number) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
 
+  const nomeProfissionalSelecionado = profissionaisLista.find(p => p.id === filtroFisio)?.nome;
+
   return (
     <div className="space-y-6 pb-12">
       <div className="flex items-center justify-between print:hidden">
@@ -130,26 +134,72 @@ export default function RelatorioRepasses() {
           </div>
           <Button onClick={gerarRelatorio} disabled={loading} className="w-full font-semibold">{loading ? "Processando..." : "Gerar Relatório"}</Button>
         </div>
+
+        {/* 🔥 NOVO: Checkbox para Ocultar Dados da Clínica */}
+        <div className="mt-4 flex items-center gap-2 bg-blue-50 p-3 rounded border border-blue-200">
+          <input
+            type="checkbox"
+            id="visaoProfissional"
+            checked={modoVisaoProfissional}
+            onChange={(e) => setModoVisaoProfissional(e.target.checked)}
+            className="w-4 h-4 accent-blue-600 cursor-pointer"
+          />
+          <label htmlFor="visaoProfissional" className="text-sm font-semibold text-blue-800 cursor-pointer">
+            Gerar em Modo Profissional (Ocultar Faturamento, Lucro e Base Faturada)
+          </label>
+        </div>
       </Card>
 
+      {/* HEADER DE IMPRESSÃO */}
       <div className="hidden print:block text-center mb-8 border-b pb-4">
-        <h1 className="text-2xl font-bold uppercase tracking-wider">Relatório de Repasses</h1>
+        <h1 className="text-2xl font-bold uppercase tracking-wider">
+          {modoVisaoProfissional ? "Extrato de Repasses" : "Relatório de Repasses"}
+        </h1>
+        {modoVisaoProfissional && nomeProfissionalSelecionado && (
+          <p className="text-lg font-bold text-primary mt-1">Profissional: {nomeProfissionalSelecionado}</p>
+        )}
         <p className="text-muted-foreground">Período: {format(parseISO(dataInicio), "dd/MM/yyyy")} a {format(parseISO(dataFim), "dd/MM/yyyy")}</p>
-        {filtroFisio !== "todos" && <p className="text-muted-foreground font-medium mt-1">Filtro: Fisioterapeuta Específico</p>}
+        {!modoVisaoProfissional && filtroFisio !== "todos" && <p className="text-muted-foreground font-medium mt-1">Filtro: Fisioterapeuta Específico</p>}
       </div>
 
       {repasses.length > 0 && (
         <div className="space-y-8">
           <section className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2 border-b pb-2"><Activity className="w-5 h-5 text-primary" /> Visão Sintética Geral</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card className="p-4 border-l-4 border-l-blue-500"><div className="text-xs text-muted-foreground flex items-center gap-1"><FileText className="w-3 h-3"/> Total Faturado</div><div className="text-xl font-bold">{formatBRL(totalReceita)}</div></Card>
-              <Card className="p-4 border-l-4 border-l-amber-500"><div className="text-xs text-muted-foreground flex items-center gap-1"><Calculator className="w-3 h-3"/> Total Repassado</div><div className="text-xl font-bold">{formatBRL(totalRepasses)}</div></Card>
-              <Card className="p-4 border-l-4 border-l-emerald-500"><div className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="w-3 h-3"/> Lucro Bruto</div><div className="text-xl font-bold text-emerald-700">{formatBRL(lucroBruto)}</div></Card>
-              <Card className="p-4 border-l-4 border-l-purple-500"><div className="text-xs text-muted-foreground flex items-center gap-1"><Activity className="w-3 h-3"/> Margem de Lucro</div><div className="text-xl font-bold text-purple-700">{margemLucro.toFixed(1)}%</div></Card>
+            <h2 className="text-lg font-bold flex items-center gap-2 border-b pb-2">
+              <Activity className="w-5 h-5 text-primary" /> 
+              {modoVisaoProfissional ? "Resumo de Recebimentos" : "Visão Sintética Geral"}
+            </h2>
+            
+            {/* 🔥 NOVO: Grid que se adapta ao modo */}
+            <div className={`grid gap-4 ${modoVisaoProfissional ? "grid-cols-1 max-w-sm mx-auto" : "grid-cols-2 md:grid-cols-4"}`}>
+              
+              {!modoVisaoProfissional && (
+                <Card className="p-4 border-l-4 border-l-blue-500">
+                  <div className="text-xs text-muted-foreground flex items-center gap-1"><FileText className="w-3 h-3"/> Total Faturado</div>
+                  <div className="text-xl font-bold">{formatBRL(totalReceita)}</div>
+                </Card>
+              )}
+
+              <Card className="p-4 border-l-4 border-l-amber-500">
+                <div className="text-xs text-muted-foreground flex items-center gap-1"><Calculator className="w-3 h-3"/> Total Repassado</div>
+                <div className="text-xl font-bold">{formatBRL(totalRepasses)}</div>
+              </Card>
+
+              {!modoVisaoProfissional && (
+                <>
+                  <Card className="p-4 border-l-4 border-l-emerald-500">
+                    <div className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="w-3 h-3"/> Lucro Bruto</div>
+                    <div className="text-xl font-bold text-emerald-700">{formatBRL(lucroBruto)}</div>
+                  </Card>
+                  <Card className="p-4 border-l-4 border-l-purple-500">
+                    <div className="text-xs text-muted-foreground flex items-center gap-1"><Activity className="w-3 h-3"/> Margem de Lucro</div>
+                    <div className="text-xl font-bold text-purple-700">{margemLucro.toFixed(1)}%</div>
+                  </Card>
+                </>
+              )}
             </div>
 
-            {filtroFisio === "todos" && (
+            {filtroFisio === "todos" && !modoVisaoProfissional && (
               <div className="border rounded-lg overflow-hidden mt-6">
                 <table className="w-full text-sm text-left">
                   <thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-3 font-semibold">Profissional</th><th className="p-3 font-semibold text-center">Atendimentos</th><th className="p-3 font-semibold text-right">Receita Gerada</th><th className="p-3 font-semibold text-right">Repasse Total</th></tr></thead>
@@ -167,10 +217,23 @@ export default function RelatorioRepasses() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2 border-b pb-2 mt-8"><FileText className="w-5 h-5 text-primary" /> Visão Analítica Detalhada</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2 border-b pb-2 mt-8">
+              <FileText className="w-5 h-5 text-primary" /> Visão Analítica Detalhada
+            </h2>
             <div className="border rounded-lg overflow-hidden">
               <table className="w-full text-sm text-left">
-                <thead className="bg-slate-800 text-slate-100"><tr><th className="p-3 font-medium">Data da Sessão</th><th className="p-3 font-medium">Paciente</th><th className="p-3 font-medium">Serviço/Guia</th><th className="p-3 font-medium">Profissional</th><th className="p-3 font-medium text-right">Base Faturada</th><th className="p-3 font-medium text-right">Repasse</th><th className="p-3 font-medium text-center">Status</th></tr></thead>
+                <thead className="bg-slate-800 text-slate-100">
+                  <tr>
+                    <th className="p-3 font-medium">Data da Sessão</th>
+                    <th className="p-3 font-medium">Paciente</th>
+                    <th className="p-3 font-medium">Serviço/Guia</th>
+                    <th className="p-3 font-medium">Profissional</th>
+                    {/* 🔥 NOVO: Esconde a coluna Base Faturada */}
+                    {!modoVisaoProfissional && <th className="p-3 font-medium text-right">Base Faturada</th>}
+                    <th className="p-3 font-medium text-right">Repasse</th>
+                    <th className="p-3 font-medium text-center">Status</th>
+                  </tr>
+                </thead>
                 <tbody className="divide-y bg-card text-foreground">
                   {repasses.map((r) => (
                     <tr key={r.id} className="hover:bg-muted/50 transition-colors">
@@ -178,7 +241,8 @@ export default function RelatorioRepasses() {
                       <td className="p-3 font-medium">{r.atendimento?.paciente?.nome || "N/A"}</td>
                       <td className="p-3 text-xs text-muted-foreground">{r.atendimento?.tipo || "Geral"}</td>
                       <td className="p-3">{r.profissional?.nome || "N/A"}</td>
-                      <td className="p-3 text-right">{formatBRL(Number(r.valor_atendimento))}</td>
+                      {/* 🔥 NOVO: Esconde o valor da Base Faturada */}
+                      {!modoVisaoProfissional && <td className="p-3 text-right">{formatBRL(Number(r.valor_atendimento))}</td>}
                       <td className="p-3 text-right font-semibold text-amber-600">{formatBRL(Number(r.valor_repasse))}</td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-1 rounded text-[10px] uppercase font-bold tracking-wider ${r.status === 'pago' ? 'bg-emerald-100 text-emerald-800' : 'bg-yellow-100 text-yellow-800'}`}>{r.status === 'pago' ? 'Conferido' : 'Pendente'}</span>
