@@ -36,7 +36,7 @@ const STATUS_COLORS: Record<StatusAutorizacao, string> = {
 const EMPTY: Omit<Autorizacao, "id" | "created_at" | "status"> = {
   plano: "",
   numero_guia: "",
-  sessoes_autorizadas: 10,
+  sessoes_autorizadas: 5,
   sessoes_realizadas: 0,
   data_emissao: "",
   data_validade: "",
