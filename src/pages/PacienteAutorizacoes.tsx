@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { ArrowLeft, ShieldCheck, Plus, Pencil, Trash2, AlertTriangle, FileCheck2, Image as ImageIcon } from "lucide-react";
 import { format } from "date-fns";
+import { SessoesRealizadas } from "@/components/SessoesRealizadas"; // 👇 NOVO
 
 type StatusAutorizacao = "ativa" | "esgotada" | "expirada";
 
@@ -25,6 +26,7 @@ interface Autorizacao {
   status: string;
   observacoes: string | null;
   created_at: string;
+  paciente_pacote_id?: string; // 👇 NOVO
 }
 
 const STATUS_COLORS: Record<StatusAutorizacao, string> = {
@@ -88,7 +90,9 @@ export default function PacienteAutorizacoes() {
 
   async function carregar() {
     if (!id) return;
-    const [{ data: pac }, { data: aut }] = await Promise.all([
+    
+    // 👇 NOVO: Adicionado a busca na tabela paciente_pacotes
+    const [{ data: pac }, { data: aut }, { data: pacotes }] = await Promise.all([
       supabase
         .from("pacientes")
         .select("nome, plano_saude, numero_carteirinha")
@@ -99,14 +103,26 @@ export default function PacienteAutorizacoes() {
         .select("*")
         .eq("paciente_id", id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("paciente_pacotes")
+        .select("id, autorizacao_id")
+        .eq("paciente_id", id)
     ]);
+
     setPacDados({
       nome: pac?.nome ?? "",
       plano_saude: pac?.plano_saude ?? null,
       numero_carteirinha: pac?.numero_carteirinha ?? null,
     });
     setPacNome(pac?.nome ?? "");
-    setAutorizacoes((aut as any) ?? []);
+
+    // 👇 NOVO: Cruzando os dados para a autorização saber qual é o ID do seu pacote
+    const autorizacoesComPacote = (aut || []).map((a) => {
+      const pacoteVinculado = pacotes?.find((p) => p.autorizacao_id === a.id);
+      return { ...a, paciente_pacote_id: pacoteVinculado?.id };
+    });
+
+    setAutorizacoes(autorizacoesComPacote as any);
     setLoading(false);
   }
 
@@ -193,38 +209,37 @@ export default function PacienteAutorizacoes() {
     };
 
     if (editando) {
-  // 1. Atualiza a autorização
-  const { error } = await supabase
-    .from("autorizacoes")
-    .update(payload)
-    .eq("id", editando.id);
-  if (error) {
-    toast.error(error.message);
-    return;
-  }
+      // 1. Atualiza a autorização
+      const { error } = await supabase
+        .from("autorizacoes")
+        .update(payload)
+        .eq("id", editando.id);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
 
-  // 2. 🔥 SINCRONIZA o paciente_pacotes vinculado
-  const { data: pacotesVinculados } = await supabase
-    .from("paciente_pacotes")
-    .select("id, sessoes_totais")
-    .eq("autorizacao_id", editando.id);
-
-  if (pacotesVinculados && pacotesVinculados.length > 0) {
-    for (const pacote of pacotesVinculados) {
-      await supabase
+      // 2. 🔥 SINCRONIZA o paciente_pacotes vinculado
+      const { data: pacotesVinculados } = await supabase
         .from("paciente_pacotes")
-        .update({
-          sessoes_totais: form.sessoes_autorizadas,
-          sessoes_realizadas: form.sessoes_realizadas,
-          sessoes_restantes: Math.max(form.sessoes_autorizadas - form.sessoes_realizadas, 0),
-        })
-        .eq("id", pacote.id);
-    }
-  }
+        .select("id, sessoes_totais")
+        .eq("autorizacao_id", editando.id);
 
-  toast.success("Autorização e pacote atualizados!");
-    }
-    else {
+      if (pacotesVinculados && pacotesVinculados.length > 0) {
+        for (const pacote of pacotesVinculados) {
+          await supabase
+            .from("paciente_pacotes")
+            .update({
+              sessoes_totais: form.sessoes_autorizadas,
+              sessoes_realizadas: form.sessoes_realizadas,
+              sessoes_restantes: Math.max(form.sessoes_autorizadas - form.sessoes_realizadas, 0),
+            })
+            .eq("id", pacote.id);
+        }
+      }
+
+      toast.success("Autorização e pacote atualizados!");
+    } else {
       const { data: novaAut, error } = await supabase
         .from("autorizacoes")
         .insert(payload)
@@ -441,6 +456,13 @@ export default function PacienteAutorizacoes() {
                     />
                   </div>
                 </div>
+
+                {/* 👇 NOVO: Exibe as datas das sessões realizadas desta guia 👇 */}
+                {a.paciente_pacote_id && (
+                  <div className="pt-1">
+                    <SessoesRealizadas pacientePacoteId={a.paciente_pacote_id} />
+                  </div>
+                )}
 
                 <div
                   className="flex gap-4 text-[11px] text-muted-foreground cursor-pointer"
