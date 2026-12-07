@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { SessoesRealizadas } from "@/components/SessoesRealizadas";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -386,6 +387,7 @@ export default function PacienteFinanceiro() {
                   <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                     <div className={`h-1.5 rounded-full transition-all ${corBarra}`} style={{ width: `${Math.min(pct, 100)}%` }} />
                   </div>
+                  <SessoesRealizadas pacientePacoteId={p.id} />
                 </div>
 
                 <div className="text-xs text-muted-foreground mt-1">
