@@ -76,6 +76,17 @@ export default function VisualizarProntuario() {
               <div><strong>Idade:</strong> {prontuario.idade ?? '—'}</div>
               <div><strong>Sexo:</strong> {prontuario.sexo || '—'}</div>
               <div><strong>Médico indicou:</strong> {prontuario.medico_indicou || '—'}</div>
+              {(prontuario.forca_ortiz != null || prontuario.resistencia_segundos != null || prontuario.percepcao_perineal || prontuario.tonus || prontuario.padrao_respiratorio || prontuario.musculatura_acessoria) && (
+                <div className="pt-2 border-t space-y-3">
+                  <div><strong>Avaliação Pélvica</strong></div>
+                  <div><strong>Força (Ortiz):</strong> {prontuario.forca_ortiz ?? '—'}</div>
+                  <div><strong>Resistência:</strong> {prontuario.resistencia_segundos != null ? `${prontuario.resistencia_segundos} segundos` : '—'}</div>
+                  <div><strong>Percepção perineal:</strong> {prontuario.percepcao_perineal || '—'}</div>
+                  <div><strong>Tônus:</strong> {prontuario.tonus || '—'}</div>
+                  <div><strong>Padrão respiratório:</strong> {prontuario.padrao_respiratorio || '—'}</div>
+                  <div><strong>Musculatura acessória:</strong> {prontuario.musculatura_acessoria || '—'}{prontuario.musculatura_acessoria_qual ? ` (${prontuario.musculatura_acessoria_qual})` : ''}</div>
+                </div>
+              )}
               <div><strong>Observações:</strong> {prontuario.avaliacao_funcional || '—'}</div>
             </>
           )}
