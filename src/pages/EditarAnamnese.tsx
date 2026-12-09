@@ -27,6 +27,14 @@ export default function EditarAnamnese() {
     idade: null as number | null,
     sexo: "",
     medico_indicou: "",
+    // Avaliação Pélvica
+    forca_ortiz: "",
+    resistencia_segundos: null as number | null,
+    percepcao_perineal: "",
+    musculatura_acessoria: "",
+    musculatura_acessoria_qual: "",
+    tonus: "",
+    padrao_respiratorio: "",
     evolucao_livre: "",
   });
 
@@ -69,6 +77,13 @@ export default function EditarAnamnese() {
           idade: data.idade || null,
           sexo: data.sexo || "",
           medico_indicou: data.medico_indicou || "",
+          forca_ortiz: data.forca_ortiz != null ? String(data.forca_ortiz) : "",
+          resistencia_segundos: data.resistencia_segundos ?? null,
+          percepcao_perineal: data.percepcao_perineal || "",
+          musculatura_acessoria: data.musculatura_acessoria || "",
+          musculatura_acessoria_qual: data.musculatura_acessoria_qual || "",
+          tonus: data.tonus || "",
+          padrao_respiratorio: data.padrao_respiratorio || "",
           evolucao_livre: data.evolucao_livre || "",
         });
       }
@@ -100,6 +115,14 @@ export default function EditarAnamnese() {
         idade: form.idade,
         sexo: form.sexo || null,
         medico_indicou: form.medico_indicou.trim() || null,
+        // Avaliação Pélvica
+        forca_ortiz: form.forca_ortiz ? parseInt(form.forca_ortiz) : null,
+        resistencia_segundos: form.resistencia_segundos,
+        percepcao_perineal: form.percepcao_perineal || null,
+        musculatura_acessoria: form.musculatura_acessoria || null,
+        musculatura_acessoria_qual: form.musculatura_acessoria === "Sim" ? form.musculatura_acessoria_qual.trim() || null : null,
+        tonus: form.tonus || null,
+        padrao_respiratorio: form.padrao_respiratorio || null,
         evolucao_livre: form.evolucao_livre.trim() || null,
       };
 
@@ -212,6 +235,111 @@ export default function EditarAnamnese() {
             />
           </div>
         </div>
+
+        {/* --- INÍCIO DOS NOVOS CAMPOS --- */}
+        <div className="pt-4 border-t border-gray-100">
+          <h3 className="text-sm font-semibold text-gray-500 mb-3">Avaliação Pélvica</h3>
+          <div className="grid grid-cols-2 gap-4">
+
+            <div className="space-y-2">
+              <Label>Força - Escala de Ortiz</Label>
+              <Select value={form.forca_ortiz} onValueChange={(v) => setForm({ ...form, forca_ortiz: v })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">0</SelectItem>
+                  <SelectItem value="1">1</SelectItem>
+                  <SelectItem value="2">2</SelectItem>
+                  <SelectItem value="3">3</SelectItem>
+                  <SelectItem value="4">4</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="resistencia">Resistência (segundos)</Label>
+              <Input
+                id="resistencia"
+                type="number"
+                min={0}
+                value={form.resistencia_segundos ?? ""}
+                onChange={(e) => setForm({ ...form, resistencia_segundos: Number(e.target.value) || null })}
+                placeholder="Ex: 15"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Percepção perineal</Label>
+              <Select value={form.percepcao_perineal} onValueChange={(v) => setForm({ ...form, percepcao_perineal: v })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Baixa">Baixa</SelectItem>
+                  <SelectItem value="Boa">Boa</SelectItem>
+                  <SelectItem value="Excelente">Excelente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Tônus</Label>
+              <Select value={form.tonus} onValueChange={(v) => setForm({ ...form, tonus: v })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Hipotônus">Hipotônus</SelectItem>
+                  <SelectItem value="Normotônus">Normotônus</SelectItem>
+                  <SelectItem value="Hipertônus">Hipertônus</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Padrão respiratório</Label>
+              <Select value={form.padrao_respiratorio} onValueChange={(v) => setForm({ ...form, padrao_respiratorio: v })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Torácico">Torácico</SelectItem>
+                  <SelectItem value="Diafragmático">Diafragmático</SelectItem>
+                  <SelectItem value="Harmônico">Harmônico</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Musculatura acessória</Label>
+              <Select value={form.musculatura_acessoria} onValueChange={(v) => setForm({ ...form, musculatura_acessoria: v })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Sim">Sim</SelectItem>
+                  <SelectItem value="Não">Não</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Campo condicional que só aparece se selecionar "Sim" */}
+            {form.musculatura_acessoria === "Sim" && (
+              <div className="space-y-2 col-span-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                <Label htmlFor="qual_musculatura">Qual musculatura?</Label>
+                <Input
+                  id="qual_musculatura"
+                  placeholder="Ex: Reto abdominal, Glúteo máximo..."
+                  value={form.musculatura_acessoria_qual}
+                  onChange={(e) => setForm({ ...form, musculatura_acessoria_qual: e.target.value })}
+                />
+              </div>
+            )}
+
+          </div>
+        </div>
+        {/* --- FIM DOS NOVOS CAMPOS --- */}
 
         <div className="space-y-2">
           <Label htmlFor="observacoes">Observações complementares</Label>
