@@ -394,6 +394,17 @@ export default function PacienteDetalhe() {
                     <strong>Queixa:</strong> {anamnese.queixa_principal || '—'}<br />
                     <strong>Diagnóstico:</strong> {anamnese.diagnostico || '—'}<br />
                     <strong>Dor:</strong> {anamnese.escala_dor ?? '—'} / 10<br />
+                    {(anamnese.forca_ortiz != null || anamnese.resistencia_segundos != null || anamnese.percepcao_perineal || anamnese.tonus || anamnese.padrao_respiratorio || anamnese.musculatura_acessoria) && (
+                      <>
+                        <strong>Avaliação Pélvica:</strong><br />
+                        <strong>Força (Ortiz):</strong> {anamnese.forca_ortiz ?? '—'}<br />
+                        <strong>Resistência:</strong> {anamnese.resistencia_segundos != null ? `${anamnese.resistencia_segundos} segundos` : '—'}<br />
+                        <strong>Percepção perineal:</strong> {anamnese.percepcao_perineal || '—'}<br />
+                        <strong>Tônus:</strong> {anamnese.tonus || '—'}<br />
+                        <strong>Padrão respiratório:</strong> {anamnese.padrao_respiratorio || '—'}<br />
+                        <strong>Musculatura acessória:</strong> {anamnese.musculatura_acessoria || '—'}{anamnese.musculatura_acessoria_qual ? ` (${anamnese.musculatura_acessoria_qual})` : ''}<br />
+                      </>
+                    )}
                     {anamnese.evolucao_livre && <><strong>Observações:</strong> {anamnese.evolucao_livre}</>}
                   </div>
                 </Card>
