@@ -415,7 +415,7 @@ export default function Dashboard() {
     <div className="space-y-6 p-2 pb-10 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-800">Diretoria 👋</h1>
+          <h1 className="text-2xl font-black tracking-tight text-slate-800">Diretoria 🎄</h1>
           <p className="text-xs text-muted-foreground font-medium">Bem-vindo(a), {nome}. Este é o seu raio-X da clínica.</p>
         </div>
         <div className="flex gap-2">
