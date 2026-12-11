@@ -71,7 +71,7 @@ export default function Dashboard() {
   const [medicosVisitados, setMedicosVisitados] = useState(0);
   const [pacotesAtivos, setPacotesAtivos] = useState(0);
   const [alertasEstoque, setAlertasEstoque] = useState(0);
-  const [dadosGraficoLinha, setDadosGraficoLinha] = useState<{ dia: string; faltas: number; realizados: number }[]>([]);
+  const [dadosGraficoLinha, setDadosGraficoLinha] = useState<{ dia: string; faltas: number; realizados: number; cancelados: number; remarcados: number }[]>([]);
 
   const periodo = useMemo(() => {
     const hoje = new Date();
@@ -140,7 +140,8 @@ export default function Dashboard() {
           resEvolucoes,
           resGuias,
           resAtendPeriodo,
-          resPacotesPlano,
+          resSessoesPlano,
+          resPacotesLookup,
           { count: totalPacCount },
           { count: pacAtivosCount },
           { count: totalProfCount },
@@ -160,7 +161,13 @@ export default function Dashboard() {
           supabase.from("atendimentos").select("id, data_inicio, paciente:pacientes(nome), profissional:profissionais(nome)").eq("status", "faltou"),
           supabase.from("atendimentos").select("id, data_inicio, profissional_id, profissional:profissionais(id, nome, cor_agenda)").eq("status", "realizado").lt("data_inicio", new Date(agora.getTime() - 48 * 60 * 60 * 1000).toISOString()).gte("data_inicio", DATA_CORTE.toISOString()),
           supabase.from("paciente_pacotes").select("id, paciente_id, sessoes_restantes, autorizacao:autorizacoes(plano), paciente:pacientes(nome)").not("autorizacao_id", "is", null).eq("status_renovacao", "vai_renovar"),
-          supabase.from("atendimentos").select("id, data_inicio, status, profissional_id, servico_id, profissional:profissionais(nome), servico:servicos(nome)").gte("data_inicio", inicioPeriodo).lte("data_inicio", fimPeriodo).not("status", "in", '("remarcado","cancelado")'), // 🔥 Filtro aqui também
+          // Base do gráfico: TODOS os status do período. Os KPIs abaixo filtram
+          // explicitamente por status, então nada muda de significado por incluir
+          // remarcado/cancelado aqui — eles só passam a aparecer nas séries.
+          supabase.from("atendimentos").select("id, data_inicio, status, profissional_id, servico_id, profissional:profissionais(nome), servico:servicos(nome)").gte("data_inicio", inicioPeriodo).lte("data_inicio", fimPeriodo),
+          // Pizza: sessões REALIZADAS no período (não pacotes acumulados).
+          supabase.from("atendimentos").select("id, paciente_pacote_id").eq("status", "realizado").gte("data_inicio", inicioPeriodo).lte("data_inicio", fimPeriodo),
+          // Lookup pacote -> plano da guia, para classificar as sessões acima.
           supabase.from("paciente_pacotes").select("id, autorizacao:autorizacoes(plano)"),
           supabase.from("pacientes").select("id", { count: "exact", head: true }),
           supabase.from("pacientes").select("id", { count: "exact", head: true }).eq("ativo", true),
@@ -225,20 +232,25 @@ export default function Dashboard() {
         });
         const topServ = [...servMap.entries()].map(([nome, count]) => ({ nome, count })).sort((a, b) => b.count - a.count).slice(0, 5);
 
-        const porDiaDetalhado: { dia: string; faltas: number; realizados: number }[] = [];
+        // Séries separadas por status. Falta = faltou + falta_abonada; cancelado
+        // tem série própria (não é falta); remarcado é histórico e aparece
+        // separado, para não poluir as outras séries.
+        const porDiaDetalhado: { dia: string; faltas: number; realizados: number; cancelados: number; remarcados: number }[] = [];
 
         if (filtroPeriodo === "dia") {
-          const horasMap: Record<string, { faltas: number; realizados: number }> = {};
+          const horasMap: Record<string, { faltas: number; realizados: number; cancelados: number; remarcados: number }> = {};
           for (let h = 7; h <= 21; h++) {
             const label = `${h.toString().padStart(2, "0")}h`;
-            horasMap[label] = { faltas: 0, realizados: 0 };
+            horasMap[label] = { faltas: 0, realizados: 0, cancelados: 0, remarcados: 0 };
           }
           atendPeriodo.forEach((a) => {
             const h = new Date(a.data_inicio).getHours();
             const label = `${h.toString().padStart(2, "0")}h`;
             if (horasMap[label]) {
-              if (a.status === "faltou" || a.status === "cancelado") horasMap[label].faltas++;
+              if (a.status === "faltou" || a.status === "falta_abonada") horasMap[label].faltas++;
               if (a.status === "realizado") horasMap[label].realizados++;
+              if (a.status === "cancelado") horasMap[label].cancelados++;
+              if (a.status === "remarcado") horasMap[label].remarcados++;
             }
           });
           Object.entries(horasMap).forEach(([dia, v]) => porDiaDetalhado.push({ dia, ...v }));
@@ -252,8 +264,10 @@ export default function Dashboard() {
             const diaAtend = atendPeriodo.filter((a) => a.data_inicio.startsWith(diaISO));
             porDiaDetalhado.push({
               dia: label,
-              faltas: diaAtend.filter(a => a.status === "faltou" || a.status === "cancelado").length,
+              faltas: diaAtend.filter(a => a.status === "faltou" || a.status === "falta_abonada").length,
               realizados: diaAtend.filter(a => a.status === "realizado").length,
+              cancelados: diaAtend.filter(a => a.status === "cancelado").length,
+              remarcados: diaAtend.filter(a => a.status === "remarcado").length,
             });
           });
         }
@@ -261,13 +275,20 @@ export default function Dashboard() {
         const trintaDias = format(subDays(agora, 30), "yyyy-MM-dd");
         const medVisRecentes = (medVisitados ?? []).filter((m: any) => m.ultima_visita && m.ultima_visita >= trintaDias).length;
 
-        const contagemPlanos: Record<string, number> = { "Particular": 0 };
-        (resPacotesPlano.data || []).forEach((p: any) => {
-          if (p.autorizacao?.plano) {
-            contagemPlanos[p.autorizacao.plano] = (contagemPlanos[p.autorizacao.plano] || 0) + 1;
-          } else {
-            contagemPlanos["Particular"] += 1;
-          }
+        // Pizza: sessões REALIZADAS no período, por plano da guia autorizada
+        // do pacote da sessão. Pacote sem guia = Particular; sessão sem pacote
+        // = "Sem pacote". Antes contava pacotes acumulados desde o começo,
+        // sem filtro de período, e por isso a pizza nunca mudava.
+        const planoPorPacote = new Map<string, string>();
+        (resPacotesLookup.data || []).forEach((p: any) => {
+          planoPorPacote.set(p.id, p.autorizacao?.plano || "Particular");
+        });
+        const contagemPlanos: Record<string, number> = {};
+        (resSessoesPlano.data || []).forEach((s: any) => {
+          const plano = s.paciente_pacote_id
+            ? (planoPorPacote.get(s.paciente_pacote_id) || "Particular")
+            : "Sem pacote";
+          contagemPlanos[plano] = (contagemPlanos[plano] || 0) + 1;
         });
 
         setFaltasPendentes(resFaltas.data || []);
@@ -355,7 +376,8 @@ export default function Dashboard() {
 
   const dadosGraficoMensal = useMemo(() => {
     const dias: Record<string, number> = {};
-    atendimentosPeriodo.forEach(at => {
+    // Curva do dia = agenda viva: fora remarcado (duplicata histórica) e cancelado.
+    atendimentosPeriodo.filter(at => at.status !== "remarcado" && at.status !== "cancelado").forEach(at => {
       const dia = format(new Date(at.data_inicio), "dd/MMM", { locale: ptBR });
       dias[dia] = (dias[dia] || 0) + 1;
     });
@@ -364,7 +386,7 @@ export default function Dashboard() {
 
   const dadosOcupacao = useMemo(() => {
     const profs: Record<string, number> = {};
-    atendimentosPeriodo.forEach(at => {
+    atendimentosPeriodo.filter(at => at.status !== "remarcado" && at.status !== "cancelado").forEach(at => {
       const nome = at.profissional?.nome?.split(" ")[0] || "Sem Profissional";
       profs[nome] = (profs[nome] || 0) + 1;
     });
@@ -400,9 +422,11 @@ export default function Dashboard() {
   if (loading) return <div className="p-10 text-center text-muted-foreground animate-pulse">A carregar o Painel de Gestão...</div>;
 
   const totalRealizados = atendimentosPeriodo.filter(a => a.status === "realizado").length;
-  const totalFaltas = atendimentosPeriodo.filter(a => a.status === "faltou").length;
+  const totalFaltas = atendimentosPeriodo.filter(a => a.status === "faltou" || a.status === "falta_abonada").length;
   const totalCancelados = atendimentosPeriodo.filter(a => a.status === "cancelado").length;
   const totalConcluidos = totalRealizados + totalFaltas + totalCancelados;
+  // Volume = agenda viva do período, fora remarcado (duplicata histórica) e cancelado.
+  const volumeAgenda = atendimentosPeriodo.filter(a => a.status !== "remarcado" && a.status !== "cancelado").length;
 
   const taxaRealizacao = totalConcluidos > 0 
     ? Math.round((totalRealizados / totalConcluidos) * 100) 
@@ -574,7 +598,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <KPI icon={Calendar} label="Atend. previstos hoje" value={atendPrevistosHoje} />
         <KPI icon={CheckCircle} label="Realizados hoje" value={`${atendRealizadosHoje} (${percentualHoje}%)`} />
-        <KPI icon={TrendingUp} label="Volume de Agenda" value={atendimentosPeriodo.length} />
+        <KPI icon={TrendingUp} label="Volume de Agenda" value={volumeAgenda} />
         <KPI icon={Users} label="Pacientes ativos" value={pacAtivos} />
         <KPI icon={DollarSign} label="Faturamento" value={`R$ ${faturamento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`} />
         <KPI icon={FileText} label="Avaliações" value={avaliacoes} />
@@ -605,7 +629,7 @@ export default function Dashboard() {
       {/* ===== 3º ANDAR: GRÁFICOS ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="p-4 shadow-sm">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4 text-center">Sucesso vs Prejuízo (Faltas/Canc. vs Realizados) — {labelPeriodo}</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4 text-center">Realizados, faltas, cancelados e remarcados — {labelPeriodo}</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={dadosGraficoLinha}>
@@ -614,8 +638,10 @@ export default function Dashboard() {
                 <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                 <ChartTooltip contentStyle={{ borderRadius: '8px', fontSize: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                 <Legend />
-                <Line type="monotone" dataKey="faltas" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 3 }} name="Faltas/Canc." />
+                <Line type="monotone" dataKey="faltas" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 3 }} name="Faltas" />
                 <Line type="monotone" dataKey="realizados" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 3 }} name="Realizados" />
+                <Line type="monotone" dataKey="cancelados" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 3 }} name="Cancelados" />
+                <Line type="monotone" dataKey="remarcados" stroke="#f97316" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Remarcados (antigos)" />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -637,7 +663,7 @@ export default function Dashboard() {
         </Card>
 
         <Card className="p-4 shadow-sm flex flex-col justify-center items-center">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 text-center w-full">Receita: Particular vs Planos</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 text-center w-full">Sessões realizadas por plano — {labelPeriodo}</h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
