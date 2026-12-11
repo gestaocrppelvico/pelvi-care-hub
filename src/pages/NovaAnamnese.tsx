@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Save, X, AlertCircle } from "lucide-react";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -37,6 +38,9 @@ export default function NovaAnamnese() {
   const [padraoRespiratorio, setPadraoRespiratorio] = useState<string>("");
   
   const [evolucaoLivre, setEvolucaoLivre] = useState("");
+  // Data em que a avaliação foi REALIZADA (não a data do registro).
+  // Padrão: hoje. Salva em data_sessao, como as evoluções fazem.
+  const [dataAvaliacao, setDataAvaliacao] = useState(format(new Date(), "yyyy-MM-dd"));
 
   // Buscar profissional logado
   useEffect(() => {
@@ -77,6 +81,8 @@ export default function NovaAnamnese() {
         paciente_id: pacienteId,
         profissional_id: profissionalId,
         tipo: "avaliacao",
+        // Dia real da avaliação; meio-dia UTC para não trocar o dia no fuso -03.
+        data_sessao: dataAvaliacao ? new Date(dataAvaliacao + "T12:00:00.000Z").toISOString() : null,
         queixa_principal: queixaPrincipal.trim(),
         diagnostico: diagnostico.trim() || null,
         escala_dor: escalaDor,
@@ -125,6 +131,17 @@ export default function NovaAnamnese() {
       </div>
 
       <Card className="p-4 space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="data_avaliacao">Data da avaliação *</Label>
+          <Input
+            id="data_avaliacao"
+            type="date"
+            value={dataAvaliacao}
+            onChange={(e) => setDataAvaliacao(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">Dia em que a avaliação foi realizada, não a data do registro.</p>
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="queixa">Queixa principal *</Label>
           <Textarea

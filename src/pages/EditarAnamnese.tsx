@@ -27,6 +27,8 @@ export default function EditarAnamnese() {
     idade: null as number | null,
     sexo: "",
     medico_indicou: "",
+    // Data em que a avaliação foi REALIZADA (data_sessao). Vazia nas antigas.
+    data_avaliacao: "",
     // Avaliação Pélvica
     forca_ortiz: "",
     resistencia_segundos: null as number | null,
@@ -77,6 +79,7 @@ export default function EditarAnamnese() {
           idade: data.idade || null,
           sexo: data.sexo || "",
           medico_indicou: data.medico_indicou || "",
+          data_avaliacao: data.data_sessao ? data.data_sessao.slice(0, 10) : "",
           forca_ortiz: data.forca_ortiz != null ? String(data.forca_ortiz) : "",
           resistencia_segundos: data.resistencia_segundos ?? null,
           percepcao_perineal: data.percepcao_perineal || "",
@@ -115,6 +118,8 @@ export default function EditarAnamnese() {
         idade: form.idade,
         sexo: form.sexo || null,
         medico_indicou: form.medico_indicou.trim() || null,
+        // Dia real da avaliação; meio-dia UTC para não trocar o dia no fuso -03.
+        data_sessao: form.data_avaliacao ? new Date(form.data_avaliacao + "T12:00:00.000Z").toISOString() : null,
         // Avaliação Pélvica
         forca_ortiz: form.forca_ortiz ? parseInt(form.forca_ortiz) : null,
         resistencia_segundos: form.resistencia_segundos,
@@ -163,6 +168,17 @@ export default function EditarAnamnese() {
       </div>
 
       <Card className="p-4 space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="data_avaliacao">Data da avaliação *</Label>
+          <Input
+            id="data_avaliacao"
+            type="date"
+            value={form.data_avaliacao}
+            onChange={(e) => setForm({ ...form, data_avaliacao: e.target.value })}
+          />
+          <p className="text-xs text-muted-foreground">Dia em que a avaliação foi realizada, não a data do registro.</p>
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="queixa">Queixa principal *</Label>
           <Textarea

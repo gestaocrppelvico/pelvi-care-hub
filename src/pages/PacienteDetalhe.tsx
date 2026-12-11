@@ -367,7 +367,7 @@ export default function PacienteDetalhe() {
                         <Badge variant="outline" className="text-[10px] border-purple-300">Avaliação inicial</Badge>
                       </div>
                       <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                        <UserCircle className="w-3 h-3" /> Registrado em {format(parseISO(anamnese.created_at), "dd/MM/yyyy")}
+                        <UserCircle className="w-3 h-3" /> {anamnese.data_sessao ? `Avaliação em ${format(parseISO(anamnese.data_sessao), "dd/MM/yyyy")}` : `Registrado em ${format(parseISO(anamnese.created_at), "dd/MM/yyyy")}`}
                         {anamnese.atendimento?.profissional?.nome && ` por ${anamnese.atendimento.profissional.nome}`}
                       </div>
                     </div>
