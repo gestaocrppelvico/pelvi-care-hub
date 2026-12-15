@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { 
   ArrowLeft, Phone, Calendar, Pencil, ShoppingBag, CheckCircle2, 
   XCircle, AlertCircle, Clock, UserCircle, FileText, Plus, 
-  ClipboardEdit, Eye, CircleAlert, BadgeCheck, Paperclip 
+  ClipboardEdit, Eye, CircleAlert, BadgeCheck, Paperclip,
+  IdCard, Copy, Check
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -32,6 +33,7 @@ export default function PacienteDetalhe() {
   const [atendimentos, setAtendimentos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [anamnese, setAnamnese] = useState<any>(null);
+  const [carteirinhaCopiada, setCarteirinhaCopiada] = useState(false);
   const [evolucoes, setEvolucoes] = useState<any[]>([]);
 
   const [itemTipo, setItemTipo] = useState<"servico" | "pacote">("servico");
@@ -157,6 +159,25 @@ export default function PacienteDetalhe() {
     return { total: realizados.length, faltas: faltas.length, cancelados: cancelados.length, profissionais: profs, primeiraSessao };
   }, [atendimentos]);
 
+  // Copia o número da carteirinha para a área de transferência.
+  const copiarCarteirinha = async () => {
+    if (!pac?.numero_carteirinha) return;
+    try {
+      await navigator.clipboard.writeText(pac.numero_carteirinha);
+    } catch {
+      // Fallback para navegadores sem acesso à Clipboard API.
+      const ta = document.createElement("textarea");
+      ta.value = pac.numero_carteirinha;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCarteirinhaCopiada(true);
+    toast.success("Carteirinha copiada!");
+    setTimeout(() => setCarteirinhaCopiada(false), 2000);
+  };
+
   if (loading) return <div className="p-8 text-center text-muted-foreground animate-pulse">Carregando dados do paciente...</div>;
 
   return (
@@ -169,6 +190,20 @@ export default function PacienteDetalhe() {
             <div className="text-xs text-muted-foreground flex items-center gap-1">
               <Phone className="w-3 h-3" /> {pac?.telefone || "Sem telefone"}
             </div>
+            {pac?.numero_carteirinha && (
+              <div className="text-xs text-muted-foreground flex items-center gap-1">
+                <IdCard className="w-3 h-3" /> {pac.numero_carteirinha}
+                <button
+                  type="button"
+                  onClick={copiarCarteirinha}
+                  title="Copiar número da carteirinha"
+                  aria-label="Copiar número da carteirinha"
+                  className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded border border-gray-200 bg-white text-gray-500 hover:bg-gray-100"
+                >
+                  {carteirinhaCopiada ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                </button>
+              </div>
+            )}
           </div>
         </div>
         
