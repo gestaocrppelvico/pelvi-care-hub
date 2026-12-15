@@ -950,23 +950,55 @@ async function pacoteTemSaldo(pacoteId: string): Promise<boolean> {
   // ============ CHECK-IN RÁPIDO ============
   async function handleCheckinRapido() {
     if (!selectedAtend) return;
-    
+    setBusy(true);
+
+    // 🔥 Escolher paciente/pacote no dropdown já vincula no check-in:
+    // se há uma seleção pendente e a sessão ainda não tem vínculo salvo,
+    // grava o vínculo primeiro (mesma gravação do botão "Vincular e Preparar Check-in").
+    let atend = selectedAtend;
+    if ((!atend.paciente_id || !atend.paciente_pacote_id) && pacienteSelecionado) {
+      const updateData: any = { paciente_id: pacienteSelecionado.id };
+      if (itemSelecionadoId) updateData.paciente_pacote_id = itemSelecionadoId;
+      const { error: vincError } = await supabase
+        .from("atendimentos")
+        .update(updateData)
+        .eq("id", atend.id);
+      if (vincError) {
+        toast.error("Erro ao vincular: " + vincError.message);
+        setBusy(false);
+        return;
+      }
+      atend = {
+        ...atend,
+        paciente_id: pacienteSelecionado.id,
+        paciente_pacote_id: itemSelecionadoId || null,
+        paciente: {
+          id: pacienteSelecionado.id,
+          nome: pacienteSelecionado.nome,
+          telefone: pacienteSelecionado.telefone,
+          pronome_tratamento: null,
+        },
+      };
+      setSelectedAtend(atend);
+    }
+
     // 🔥 AQUI ESTÁ A TRAVA: Não deixa dar check-in sem pacote
-    if (!selectedAtend.paciente_id || !selectedAtend.paciente_pacote_id) {
+    if (!atend.paciente_id || !atend.paciente_pacote_id) {
       toast.error("Para realizar o check-in, você precisa vincular um pacote/serviço primeiro.");
+      setBusy(false);
       return;
     }
-const temSaldo = await pacoteTemSaldo(selectedAtend.paciente_pacote_id);
+const temSaldo = await pacoteTemSaldo(atend.paciente_pacote_id);
   if (!temSaldo) {
     toast.error("Este pacote não tem mais saldo. Vincule um novo antes de fazer o check-in.");
+    setBusy(false);
     return;
   }
-    setBusy(true);
     try {
       const { error } = await supabase
         .from("atendimentos")
         .update({ status: "realizado" })
-        .eq("id", selectedAtend.id);
+        .eq("id", atend.id);
       if (error) throw error;
       toast.success("Check-in realizado! Sessão consumida e repasse gerado.");
       setSheetOpen(false);
